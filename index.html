@@ -27,8 +27,10 @@
   .dot { width:11px; height:11px; border-radius:50%; }
   #kinds b { font-variant-numeric:tabular-nums; }
   #stats { color:#aaa; font-size:13px; margin:10px 6px 12px; min-height:18px; }
-  h2 { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#999; margin:0 6px 6px; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  summary { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#aaa; padding:9px 6px; cursor:pointer; border-radius:8px; }
+  summary:hover { background:#1f1f1f; }
+  details { margin-bottom:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 10px; }
   .chips button { font:inherit; font-size:13px; color:#eee; background:#1c1c1c; border:1px solid #3a3a3a; border-radius:999px; min-height:36px; padding:0 12px; cursor:pointer; }
   .chips button:hover { border-color:#4aa8ff; }
   nav { display:flex; gap:6px; }
@@ -53,8 +55,9 @@
   <div id="kinds"></div>
   <div id="stats"></div>
   <div id="spots">
-    <h2>Hikes and treks</h2><div class="chips" id="hike"></div>
-    <h2>Day trips</h2><div class="chips" id="trip"></div>
+    <details open><summary>Hikes and treks</summary><div class="chips" id="hike"></div></details>
+    <details><summary>Trips in the UK</summary><div class="chips" id="uk"></div></details>
+    <details><summary>Trips in Nepal</summary><div class="chips" id="nepal"></div></details>
   </div>
   <nav aria-label="Jump to"><button type="button" data-to="world">World</button><button type="button" data-to="uk">UK</button><button type="button" data-to="nepal">Nepal</button><button type="button" data-to="treks">Treks</button></nav>
   <nav aria-label="View" style="margin-top:6px"><button type="button" id="tilt" aria-pressed="false">Tilt to 3D</button></nav>

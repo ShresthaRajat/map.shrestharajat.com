@@ -10,7 +10,8 @@ const KINDS = [
   ['run',     'Runs',          '#ff6a2b', .95, 1],
 ];
 // highlights: well-known public places only, each sitting on a drawn path. name, kind, lon, lat, zoom, bearing
-const SPOTS = [["Annapurna Sanctuary", "hike", 83.9082, 28.524, 11.6, -10], ["Mardi Himal", "hike", 83.901, 28.4999, 11.8, -10], ["Shivapuri", "hike", 85.3861, 27.8126, 12.6, 0], ["Phulchoki", "hike", 85.4057, 27.571, 12.8, 160], ["Jamacho", "hike", 85.2666, 27.7452, 13.2, -30], ["Snowdon", "hike", -4.0763, 53.0685, 12.4, -20], ["Seven Sisters", "hike", 0.1539, 50.7587, 12.6, 0], ["Durdle Door", "hike", -2.2756, 50.6216, 13.5, 0], ["Oxford loop", "trip", -1.2589, 51.754, 13.2, 0], ["Bath", "trip", -2.3592, 51.381, 13.6, 0], ["Dover", "trip", 1.3363, 51.1314, 13.2, 0]];
+const SPOTS = [["Annapurna Base Camp", "hike", 83.8792, 28.5308, 11.6, -10], ["Mardi Himal", "hike", 83.8785, 28.4508, 11.8, -10], ["Sarangkot", "hike", 83.9485, 28.2439, 12.8, -20], ["Shivapuri", "hike", 85.3861, 27.8126, 12.6, 0], ["Phulchoki", "hike", 85.4057, 27.571, 12.8, 160], ["Jamacho", "hike", 85.2666, 27.7452, 13.2, -30], ["Snowdon", "hike", -4.0763, 53.0685, 12.4, -20], ["Seven Sisters", "hike", 0.1539, 50.7587, 12.6, 0], ["Durdle Door", "hike", -2.2756, 50.6216, 13.5, 0], ["Rhossili", "hike", -4.2899, 51.5691, 12.8, 0], ["Oxford loop", "uk", -1.2589, 51.754, 13.2, 0], ["Bath", "uk", -2.3592, 51.381, 13.6, 0], ["Dover", "uk", 1.3363, 51.1314, 13.2, 0], ["Ashford", "uk", 0.8753, 51.1468, 13.2, 0], ["Rye", "uk", 0.7339, 50.9499, 13.6, 0], ["Hastings", "uk", 0.5852, 50.8552, 13, 0], ["Eastbourne", "uk", 0.292, 50.767, 13, 0], ["Isle of Wight", "uk", -1.5696, 50.6691, 12, 0], ["Portsmouth", "uk", -1.1077, 50.7904, 12.6, 0], ["Chichester", "uk", -0.7793, 50.8365, 13.2, 0], ["Bognor Regis", "uk", -0.6733, 50.782, 13, 0], ["Swansea", "uk", -3.9434, 51.6216, 12.2, 0], ["Mumbles", "uk", -3.9933, 51.5733, 12.8, 0], ["Manchester", "uk", -2.2418, 53.4811, 12.8, 0], ["Birmingham", "uk", -1.9025, 52.4786, 13, 0], ["Nuwakot Durbar", "nepal", 85.1646, 27.9138, 13.4, 0], ["Swayambhu", "nepal", 85.2905, 27.7148, 14, 0], ["Pokhara lakeside", "nepal", 83.9592, 28.2095, 13, 0]];
+const LABELS = 8.5;   // place labels only show once zoomed in this far, and never in an embedded card
 const ORDER = ['walk', 'run', 'ride', 'vehicle', 'flight', 'older'];       // in the panel
 const Q = new URLSearchParams(location.search), embed = Q.get('embed') === '1';   // ?embed=1: bare map for an iframe
 document.body.classList.toggle('embed', embed);
@@ -43,7 +44,7 @@ document.querySelectorAll('nav button[data-to]').forEach(b => b.onclick = () => 
   tilt(false); map.fitBounds(VIEWS[b.dataset.to], { padding:room(), pitch:0, bearing:0 });
 });
 const go = i => { const [, g, lon, lat, zoom, bearing] = SPOTS[i], hike = g === 'hike'; tilt(hike); map.flyTo({ center:[lon, lat], zoom, pitch:hike ? 66 : 0, bearing:hike ? bearing : 0, padding:room() }); };
-for (const g of ['hike', 'trip']) $(g).innerHTML = SPOTS.map((s, i) => s[1] === g ? `<button type="button" data-i="${i}">${s[0]}</button>` : '').join('');
+for (const g of ['hike', 'uk', 'nepal']) $(g).innerHTML = SPOTS.map((s, i) => s[1] === g ? `<button type="button" data-i="${i}">${s[0]}</button>` : '').join('');
 document.querySelectorAll('.chips button').forEach(b => b.onclick = () => go(+b.dataset.i));
 $('tilt').onclick = () => { tilt(!tilted); map.easeTo({ pitch:tilted ? 65 : 0, bearing:tilted ? map.getBearing() : 0, duration:900 }); };
 $('fold').onclick = () => { const f = $('panel').classList.toggle('folded'); $('fold').textContent = f ? 'Show' : 'Hide'; $('fold').setAttribute('aria-expanded', !f); };
@@ -72,7 +73,7 @@ if (embed && parent !== window) {
   map.once('load', () => PARENTS.forEach(o => { try { parent.postMessage({ type:'map-ready', views:Object.keys(VIEWS) }, o); } catch (e) {} }));
 }
 
-const data = fetch('paths.json').then(r => { if (!r.ok) throw r.status; return r.json(); });
+const data = fetch('paths.json?v=3').then(r => { if (!r.ok) throw r.status; return r.json(); });
 map.on('load', async () => {
   try {
     const d = await data, w = (a, b) => ['interpolate', ['linear'], ['zoom'], 4, a, 15, b];
@@ -92,9 +93,9 @@ map.on('load', async () => {
         paint:{ 'line-color':colour, 'line-opacity':opacity, 'line-width':w(strong ? .9 : .6, strong ? 3 : 2), ...(k === 'flight' ? { 'line-dasharray':[2, 3] } : {}) } });
     }
     map.addSource('spots', { type:'geojson', data:{ type:'FeatureCollection', features:SPOTS.map((s, i) => ({ type:'Feature', properties:{ i, name:s[0] }, geometry:{ type:'Point', coordinates:[s[2], s[3]] } })) } });
-    map.addLayer({ id:'spots-dot', type:'circle', source:'spots', paint:{ 'circle-radius':4.5, 'circle-color':'#fff', 'circle-stroke-color':'#0c0c0c', 'circle-stroke-width':2 } });
-    map.addLayer({ id:'spots', type:'symbol', source:'spots',
-      layout:{ 'text-field':['get', 'name'], 'text-font':(label && label.layout && label.layout['text-font']) || ['Noto Sans Regular'], 'text-size':13, 'text-offset':[0, -1.1], 'text-anchor':'bottom', 'text-allow-overlap':false, 'text-optional':true },
+    map.addLayer({ id:'spots-dot', type:'circle', source:'spots', minzoom:LABELS, layout:{ visibility:embed ? 'none' : 'visible' }, paint:{ 'circle-radius':4.5, 'circle-color':'#fff', 'circle-stroke-color':'#0c0c0c', 'circle-stroke-width':2 } });
+    map.addLayer({ id:'spots', type:'symbol', source:'spots', minzoom:LABELS,
+      layout:{ visibility:embed ? 'none' : 'visible', 'text-field':['get', 'name'], 'text-font':(label && label.layout && label.layout['text-font']) || ['Noto Sans Regular'], 'text-size':13, 'text-offset':[0, -1.1], 'text-anchor':'bottom', 'text-allow-overlap':false, 'text-optional':true },
       paint:{ 'text-color':'#fff', 'text-halo-color':'#0c0c0c', 'text-halo-width':1.6 } });
     for (const id of ['spots', 'spots-dot']) {
       map.on('click', id, e => go(e.features[0].properties.i));
