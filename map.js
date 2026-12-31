@@ -27,11 +27,17 @@ if (phone()) { document.getElementById('panel').classList.add('folded'); documen
 const room = () => embed ? 20 : phone() ? { top:20, left:20, right:20, bottom:Math.min(innerHeight * .5, $('panel').offsetHeight + 20) } : { top:30, right:30, bottom:30, left:340 };
 const map = new maplibregl.Map({
   container:'map', style:'https://tiles.openfreemap.org/styles/dark', bounds:VIEWS.world,
-  fitBoundsOptions:{ padding:room() }, attributionControl:false, cooperativeGestures:embed, maxZoom:17,
+  fitBoundsOptions:{ padding:room() }, attributionControl:false, cooperativeGestures:embed, maxZoom:17, maxPitch:75,
 });
 map.addControl(new maplibregl.AttributionControl({ compact:true }), phone() && !embed ? 'top-left' : 'bottom-right');   // on a phone the panel covers the bottom
-map.addControl(new maplibregl.NavigationControl({ showCompass:false }), 'top-right');
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => map.fitBounds(VIEWS[b.dataset.to], { padding:room() }));
+map.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'top-right');
+let tilted = false;
+const tilt = on => { tilted = on; $('tilt').setAttribute('aria-pressed', on); $('tilt').textContent = on ? 'Back to flat' : 'Tilt to 3D'; };
+document.querySelectorAll('nav button[data-to]').forEach(b => b.onclick = () => {
+  if (b.dataset.to === 'treks') { tilt(true); return map.flyTo({ center:[83.88, 28.43], zoom:10.7, pitch:68, bearing:-12, padding:room() }); }   // Annapurna and Mardi Himal
+  tilt(false); map.fitBounds(VIEWS[b.dataset.to], { padding:room(), pitch:0, bearing:0 });
+});
+$('tilt').onclick = () => { tilt(!tilted); map.easeTo({ pitch:tilted ? 65 : 0, bearing:tilted ? map.getBearing() : 0, duration:900 }); };
 $('fold').onclick = () => { const f = $('panel').classList.toggle('folded'); $('fold').textContent = f ? 'Show' : 'Hide'; $('fold').setAttribute('aria-expanded', !f); };
 
 function panel(T) {
@@ -52,6 +58,13 @@ map.on('load', async () => {
   try {
     const d = await data, w = (a, b) => ['interpolate', ['linear'], ['zoom'], 4, a, 15, b];
     const cap = { 'line-cap':'round', 'line-join':'round' };
+    // real ground heights, so mountains stand up when the map is tilted
+    const dem = { type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:13,
+                  attribution:'Terrain: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Tilezen, AWS</a>' };
+    map.addSource('dem', dem); map.addSource('hills', dem);
+    const label = map.getStyle().layers.find(l => l.type === 'symbol');
+    map.addLayer({ id:'hills', type:'hillshade', source:'hills', paint:{ 'hillshade-exaggeration':.45, 'hillshade-shadow-color':'#000', 'hillshade-highlight-color':'#5a6470', 'hillshade-accent-color':'#101418' } }, label && label.id);
+    map.setTerrain({ source:'dem', exaggeration:1.5 });
     for (const [k, , colour, opacity, strong] of KINDS) {
       map.addSource(k, { type:'geojson', data: k === 'flight' ? lines(d.flights, 1e4) : lines(d.kinds[k] || [], 1e5), tolerance:.3 });
       map.addLayer({ id:`${k}-glow`, type:'line', source:k, layout:cap,
