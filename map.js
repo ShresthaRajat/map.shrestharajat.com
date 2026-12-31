@@ -73,7 +73,7 @@ if (embed && parent !== window) {
   map.once('load', () => PARENTS.forEach(o => { try { parent.postMessage({ type:'map-ready', views:Object.keys(VIEWS) }, o); } catch (e) {} }));
 }
 
-const data = fetch('paths.json?v=3').then(r => { if (!r.ok) throw r.status; return r.json(); });
+const data = fetch('paths.json?v=5').then(r => { if (!r.ok) throw r.status; return r.json(); });
 map.on('load', async () => {
   try {
     const d = await data, w = (a, b) => ['interpolate', ['linear'], ['zoom'], 4, a, 15, b];
@@ -87,7 +87,7 @@ map.on('load', async () => {
     map.setTerrain({ source:'dem', exaggeration:1.5 });
     for (const [k, , colour, opacity, strong] of KINDS) {
       map.addSource(k, { type:'geojson', data: k === 'flight' ? lines(d.flights, 1e4) : lines(d.kinds[k] || [], 1e5), tolerance:.3 });
-      map.addLayer({ id:`${k}-glow`, type:'line', source:k, layout:cap,
+      if (k !== 'flight') map.addLayer({ id:`${k}-glow`, type:'line', source:k, layout:cap,   // flights: one clean dashed line, no halo
         paint:{ 'line-color':colour, 'line-opacity': k === 'flight' ? .06 : strong ? .28 : .12, 'line-width':w(strong ? 3 : 2, strong ? 12 : 8), 'line-blur':w(2, 8) } });
       map.addLayer({ id:`${k}-core`, type:'line', source:k, layout:cap,
         paint:{ 'line-color':colour, 'line-opacity':opacity, 'line-width':w(strong ? .9 : .6, strong ? 3 : 2), ...(k === 'flight' ? { 'line-dasharray':[2, 3] } : {}) } });
@@ -102,7 +102,7 @@ map.on('load', async () => {
       map.on('mouseenter', id, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', id, () => map.getCanvas().style.cursor = '');
     }
-    if (quiet) { shown.delete('flight'); for (const p of ['glow', 'core']) map.setLayoutProperty(`flight-${p}`, 'visibility', 'none'); }
+    if (quiet) { shown.delete('flight'); map.setLayoutProperty('flight-core', 'visibility', 'none'); }
     panel(d.totals);
     if (quiet) document.querySelector('#kinds [data-k=flight]').setAttribute('aria-pressed', false);
   } catch (e) { $('lead').textContent = 'The paths could not be loaded. Please try again.'; console.error(e); }
