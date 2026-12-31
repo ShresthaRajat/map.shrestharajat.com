@@ -1,4 +1,5 @@
-const VIEWS = { world:[[-6, 20], [90, 57]], uk:[[-5.2, 50.4], [1.6, 53.6]], nepal:[[83.3, 26.3], [87.6, 28.8]], hills:[[83.6, 27.45], [85.6, 28.65]] };   // hills: Kathmandu valley to the Annapurna treks
+const VIEWS = { world:[[-6, 20], [90, 57]], uk:[[-5.2, 50.4], [1.6, 53.6]], nepal:[[83.3, 26.3], [87.6, 28.8]], hills:[[83.6, 27.45], [85.6, 28.65]],
+  london:[[-0.55, 51.28], [0.30, 51.70]], ktm:[[85.20, 27.60], [85.48, 27.80]] };   // city and valley scale, never closer   // hills: Kathmandu valley to the Annapurna treks
 // drawn bottom to top
 const KINDS = [
   ['vehicle', 'Road and rail', '#8d95a1', .55, 0],
@@ -13,7 +14,7 @@ const SPOTS = [["Annapurna Sanctuary", "hike", 83.9082, 28.524, 11.6, -10], ["Ma
 const ORDER = ['walk', 'run', 'ride', 'vehicle', 'flight', 'older'];       // in the panel
 const Q = new URLSearchParams(location.search), embed = Q.get('embed') === '1';   // ?embed=1: bare map for an iframe
 document.body.classList.toggle('embed', embed);
-const start = VIEWS[Q.get('view')] ? Q.get('view') : embed ? 'hills' : 'world';   // ?view=world|uk|nepal|hills picks the opening view
+const start = Object.hasOwn(VIEWS, Q.get('view') || '') ? Q.get('view') : embed ? 'hills' : 'world';   // ?view=world|uk|nepal|hills|london|ktm picks the opening view
 const quiet = embed && start !== 'world';                                    // a close-up card: long flight lines only get in the way
 const $ = id => document.getElementById(id), num = n => Math.round(n).toLocaleString('en-GB');
 const shown = new Set(KINDS.map(k => k[0]));
@@ -58,6 +59,17 @@ function panel(T) {
   });
   $('lead').textContent = 'Each road and path is drawn once. Tap a kind to hide it.';
   $('stats').textContent = `${num(T.days)} days recorded · ${num(T.up)} m climbed · ${T.countries} ${T.countries === 1 ? 'country' : 'countries'}`;
+}
+
+// the page that embeds this map may ask for another view; nobody else may
+const PARENTS = ['https://shrestharajat.com', 'http://localhost:9999', 'http://127.0.0.1:9999'];
+if (embed && parent !== window) {
+  addEventListener('message', e => {
+    const m = e.data;
+    if (!PARENTS.includes(e.origin) || !m || m.type !== 'view' || typeof m.to !== 'string' || !Object.hasOwn(VIEWS, m.to)) return;
+    map.fitBounds(VIEWS[m.to], { padding:room(), pitch:0, bearing:0 });
+  });
+  map.once('load', () => PARENTS.forEach(o => { try { parent.postMessage({ type:'map-ready', views:Object.keys(VIEWS) }, o); } catch (e) {} }));
 }
 
 const data = fetch('paths.json').then(r => { if (!r.ok) throw r.status; return r.json(); });
