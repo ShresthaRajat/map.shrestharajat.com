@@ -1,4 +1,4 @@
-const VIEWS = { world:[[-6, 20], [90, 57]], uk:[[-5.2, 50.4], [1.6, 53.6]], nepal:[[83.3, 26.3], [87.6, 28.8]] };
+const VIEWS = { world:[[-6, 20], [90, 57]], uk:[[-5.2, 50.4], [1.6, 53.6]], nepal:[[83.3, 26.3], [87.6, 28.8]], hills:[[83.6, 27.45], [85.6, 28.65]] };   // hills: Kathmandu valley to the Annapurna treks
 // drawn bottom to top
 const KINDS = [
   ['vehicle', 'Road and rail', '#8d95a1', .55, 0],
@@ -8,9 +8,13 @@ const KINDS = [
   ['ride',    'Bike rides',    '#25d39a', .95, 1],
   ['run',     'Runs',          '#ff6a2b', .95, 1],
 ];
+// highlights: well-known public places only, each sitting on a drawn path. name, kind, lon, lat, zoom, bearing
+const SPOTS = [["Annapurna Sanctuary", "hike", 83.9082, 28.524, 11.6, -10], ["Mardi Himal", "hike", 83.901, 28.4999, 11.8, -10], ["Shivapuri", "hike", 85.3861, 27.8126, 12.6, 0], ["Phulchoki", "hike", 85.4057, 27.571, 12.8, 160], ["Jamacho", "hike", 85.2666, 27.7452, 13.2, -30], ["Snowdon", "hike", -4.0763, 53.0685, 12.4, -20], ["Seven Sisters", "hike", 0.1539, 50.7587, 12.6, 0], ["Durdle Door", "hike", -2.2756, 50.6216, 13.5, 0], ["Oxford loop", "trip", -1.2589, 51.754, 13.2, 0], ["Bath", "trip", -2.3592, 51.381, 13.6, 0], ["Dover", "trip", 1.3363, 51.1314, 13.2, 0]];
 const ORDER = ['walk', 'run', 'ride', 'vehicle', 'flight', 'older'];       // in the panel
-const embed = new URLSearchParams(location.search).get('embed') === '1';   // ?embed=1: bare map for an iframe
+const Q = new URLSearchParams(location.search), embed = Q.get('embed') === '1';   // ?embed=1: bare map for an iframe
 document.body.classList.toggle('embed', embed);
+const start = VIEWS[Q.get('view')] ? Q.get('view') : embed ? 'hills' : 'world';   // ?view=world|uk|nepal|hills picks the opening view
+const quiet = embed && start !== 'world';                                    // a close-up card: long flight lines only get in the way
 const $ = id => document.getElementById(id), num = n => Math.round(n).toLocaleString('en-GB');
 const shown = new Set(KINDS.map(k => k[0]));
 
@@ -26,7 +30,7 @@ const phone = () => innerWidth <= 700;
 if (phone()) { document.getElementById('panel').classList.add('folded'); document.getElementById('fold').textContent = 'Show'; document.getElementById('fold').setAttribute('aria-expanded', 'false'); }   // start small on a phone
 const room = () => embed ? 20 : phone() ? { top:20, left:20, right:20, bottom:Math.min(innerHeight * .5, $('panel').offsetHeight + 20) } : { top:30, right:30, bottom:30, left:340 };
 const map = new maplibregl.Map({
-  container:'map', style:'https://tiles.openfreemap.org/styles/dark', bounds:VIEWS.world,
+  container:'map', style:'https://tiles.openfreemap.org/styles/dark', bounds:VIEWS[start],
   fitBoundsOptions:{ padding:room() }, attributionControl:false, cooperativeGestures:embed, maxZoom:17, maxPitch:75,
 });
 map.addControl(new maplibregl.AttributionControl({ compact:true }), phone() && !embed ? 'top-left' : 'bottom-right');   // on a phone the panel covers the bottom
@@ -37,6 +41,9 @@ document.querySelectorAll('nav button[data-to]').forEach(b => b.onclick = () => 
   if (b.dataset.to === 'treks') { tilt(true); return map.flyTo({ center:[83.88, 28.43], zoom:10.7, pitch:68, bearing:-12, padding:room() }); }   // Annapurna and Mardi Himal
   tilt(false); map.fitBounds(VIEWS[b.dataset.to], { padding:room(), pitch:0, bearing:0 });
 });
+const go = i => { const [, g, lon, lat, zoom, bearing] = SPOTS[i], hike = g === 'hike'; tilt(hike); map.flyTo({ center:[lon, lat], zoom, pitch:hike ? 66 : 0, bearing:hike ? bearing : 0, padding:room() }); };
+for (const g of ['hike', 'trip']) $(g).innerHTML = SPOTS.map((s, i) => s[1] === g ? `<button type="button" data-i="${i}">${s[0]}</button>` : '').join('');
+document.querySelectorAll('.chips button').forEach(b => b.onclick = () => go(+b.dataset.i));
 $('tilt').onclick = () => { tilt(!tilted); map.easeTo({ pitch:tilted ? 65 : 0, bearing:tilted ? map.getBearing() : 0, duration:900 }); };
 $('fold').onclick = () => { const f = $('panel').classList.toggle('folded'); $('fold').textContent = f ? 'Show' : 'Hide'; $('fold').setAttribute('aria-expanded', !f); };
 
@@ -72,6 +79,18 @@ map.on('load', async () => {
       map.addLayer({ id:`${k}-core`, type:'line', source:k, layout:cap,
         paint:{ 'line-color':colour, 'line-opacity':opacity, 'line-width':w(strong ? .9 : .6, strong ? 3 : 2), ...(k === 'flight' ? { 'line-dasharray':[2, 3] } : {}) } });
     }
+    map.addSource('spots', { type:'geojson', data:{ type:'FeatureCollection', features:SPOTS.map((s, i) => ({ type:'Feature', properties:{ i, name:s[0] }, geometry:{ type:'Point', coordinates:[s[2], s[3]] } })) } });
+    map.addLayer({ id:'spots-dot', type:'circle', source:'spots', paint:{ 'circle-radius':4.5, 'circle-color':'#fff', 'circle-stroke-color':'#0c0c0c', 'circle-stroke-width':2 } });
+    map.addLayer({ id:'spots', type:'symbol', source:'spots',
+      layout:{ 'text-field':['get', 'name'], 'text-font':(label && label.layout && label.layout['text-font']) || ['Noto Sans Regular'], 'text-size':13, 'text-offset':[0, -1.1], 'text-anchor':'bottom', 'text-allow-overlap':false, 'text-optional':true },
+      paint:{ 'text-color':'#fff', 'text-halo-color':'#0c0c0c', 'text-halo-width':1.6 } });
+    for (const id of ['spots', 'spots-dot']) {
+      map.on('click', id, e => go(e.features[0].properties.i));
+      map.on('mouseenter', id, () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', id, () => map.getCanvas().style.cursor = '');
+    }
+    if (quiet) { shown.delete('flight'); for (const p of ['glow', 'core']) map.setLayoutProperty(`flight-${p}`, 'visibility', 'none'); }
     panel(d.totals);
+    if (quiet) document.querySelector('#kinds [data-k=flight]').setAttribute('aria-pressed', false);
   } catch (e) { $('lead').textContent = 'The paths could not be loaded. Please try again.'; console.error(e); }
 });
