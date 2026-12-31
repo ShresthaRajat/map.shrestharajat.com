@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Everywhere I've been</title>
+<meta name="description" content="Years of walks, runs, rides, treks and journeys on one map.">
+<meta property="og:title" content="Everywhere I've been">
+<meta property="og:description" content="Years of walks, runs, rides, treks and journeys on one map.">
+<meta property="og:url" content="https://map.shrestharajat.com/">
+<meta name="theme-color" content="#0c0c0c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23111'/><path d='M6 24c6 0 3-9 9-9s4-8 11-8' fill='none' stroke='%234aa8ff' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script defer src="map.js"></script>
+<style>
+  html, body, #map { height:100%; margin:0; background:#0c0c0c; }
+  body { font:15px/1.4 system-ui, sans-serif; color:#eee; }
+  #panel { position:absolute; z-index:2; left:calc(12px + env(safe-area-inset-left)); top:calc(12px + env(safe-area-inset-top)); width:300px; max-height:calc(100% - 24px); overflow:auto; box-sizing:border-box;
+           background:rgba(17,17,17,.92); border:1px solid #2a2a2a; border-radius:14px; padding:16px 16px 12px; }
+  h1 { font-size:20px; font-weight:650; margin:0; }
+  #lead { color:#aaa; font-size:13px; margin:2px 0 12px; }
+  #kinds { display:grid; gap:2px; }
+  #kinds button { display:grid; grid-template-columns:22px 1fr auto; align-items:center; width:100%; min-height:40px; padding:0 6px; font:inherit; color:#eee; text-align:left; background:none; border:0; border-radius:8px; cursor:pointer; }
+  #kinds button:hover { background:#1f1f1f; }
+  #kinds button[aria-pressed=false] { color:#777; } #kinds button[aria-pressed=false] .dot { opacity:.25; }
+  .dot { width:11px; height:11px; border-radius:50%; }
+  #kinds b { font-variant-numeric:tabular-nums; }
+  #stats { color:#aaa; font-size:13px; margin:10px 6px 12px; min-height:18px; }
+  nav { display:flex; gap:6px; }
+  nav button { flex:1; font:inherit; font-size:13px; color:#eee; background:#1c1c1c; border:1px solid #3a3a3a; border-radius:999px; min-height:40px; cursor:pointer; }
+  nav button:hover { border-color:#4aa8ff; }
+  :focus-visible { outline:2px solid #4aa8ff; outline-offset:2px; }
+  #fold { display:none; }
+  .embed #panel { display:none; }
+  .maplibregl-ctrl-attrib { background:rgba(0,0,0,.55) !important; color:#aaa; } .maplibregl-ctrl-attrib a { color:#ccc; }
+  @media (max-width:700px) {
+    #panel { left:0; right:0; top:auto; bottom:0; width:auto; max-height:55%; border-radius:14px 14px 0 0; border-width:1px 0 0; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+    #fold { display:block; float:right; font:inherit; font-size:13px; color:#ccc; background:#1c1c1c; border:1px solid #3a3a3a; border-radius:999px; min-height:36px; padding:0 14px; cursor:pointer; }
+    .folded #kinds, .folded #stats, .folded #lead { display:none; }
+  }
+</style>
+</head>
+<body>
+<aside id="panel" aria-label="About this map">
+  <button id="fold" type="button" aria-expanded="true">Hide</button>
+  <h1>Everywhere I've been</h1>
+  <div id="lead" role="status">Loading…</div>
+  <div id="kinds"></div>
+  <div id="stats"></div>
+  <nav aria-label="Jump to"><button type="button" data-to="world">World</button><button type="button" data-to="uk">UK</button><button type="button" data-to="nepal">Nepal</button></nav>
+</aside>
+<div id="map" role="region" aria-label="Map of paths"></div>
+</body>
+</html>
